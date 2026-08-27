@@ -3,7 +3,18 @@ import 'spending.dart';
                                               
                                                                              
     class SpendingData {                                                     
-      static double monthlyBudget = 500.0;                                   
+        static double defaultMonthlyBudget = 500.0;    
+        static Map<int, double> monthlyBudgetOverrides = {};
+        static double getMonthlyBudget(DateTime month) {
+        final key = month.year * 12 + month.month;
+        return monthlyBudgetOverrides[key] ?? defaultMonthlyBudget;  
+        }    
+        static void updateMonthlyBudget(DateTime month, double newBudget) {
+          if (newBudget >= 0) {
+            final key = month.year * 12 + month.month;
+            monthlyBudgetOverrides[key] = newBudget;
+          }
+        }                       
                                                                              
       static List<Spending> spendings = [                                    
         Spending(name: "Restaurant", amount: 25, date: DateTime.now(), category: SpendingCategory.food),      
@@ -23,14 +34,14 @@ import 'spending.dart';
                                                                                                            
     // Wie viel Prozent des Budgets sind durch Fixkosten gebunden?                                         
     static double get fixedBudgetPercentage =>                                                             
-        monthlyBudget > 0 ? (totalRecurring / monthlyBudget) * 100 : 0;                                                               
+        getMonthlyBudget(DateTime.now()) > 0 ? (totalRecurring / getMonthlyBudget(DateTime.now())) * 100 : 0;                                                               
                                                                              
       // Berechnet die Gesamtausgaben                                        
       static double get totalSpent =>                                        
           spendings.fold(0.0, (sum, item) => sum + item.amount);             
                                                                              
       // Berechnet das verbleibende Restbudget                               
-      static double get remainingBudget => monthlyBudget - totalSpent;    
+      static double get remainingBudget => getMonthlyBudget(DateTime.now()) - totalSpent;    
 
       // Berechnet die Summe für jede Kategorie (für das Tortendiagramm)
       static Map<SpendingCategory, double> get categoryTotals {

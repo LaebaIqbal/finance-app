@@ -55,7 +55,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
     double get totalSpent =>                                                                                                                               
         spendingsForSelectedMonth.fold(0.0, (sum, item) => sum + item.amount);                                                                             
                                                                                                                                                              
-    double get monthlyBudget => SpendingData.monthlyBudget;                                                                                                
+    double get monthlyBudget => SpendingData.getMonthlyBudget(selectedMonth);                                                                                                
     double get remainingBudget => monthlyBudget - totalSpent;                                                                                              
     double get progress => (totalSpent / monthlyBudget).clamp(0.0, 1.0);                                                                                   
                                                                                                                                                              
@@ -73,6 +73,43 @@ class _SpendingScreenState extends State<SpendingScreen> {
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
     return "$day.$month.${date.year}";
+  }
+   void _showEditBudgetDialog(BuildContext context) {
+    final controller = TextEditingController(
+      text: SpendingData.getMonthlyBudget(selectedMonth).toStringAsFixed(2),
+    );
+     showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Change monthly budget"),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          autofocus: true,
+          decoration: const InputDecoration(prefixText: "€ "),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () {
+              final newBudget = double.tryParse(
+                controller.text.replaceAll(",", "."),
+              );
+              if (newBudget != null) {
+                setState(() {
+                  SpendingData.updateMonthlyBudget(selectedMonth, newBudget);
+                });
+              }
+              Navigator.pop(context);
+            },
+            child: const Text("Save"),
+          ),
+        ],
+      ),
+    );
   }
 
   void openAddSpendingSheet({Spending? spendingToEdit}) {  
@@ -270,7 +307,9 @@ class _SpendingScreenState extends State<SpendingScreen> {
                 ),                                                                                                                                           
                 const SizedBox(height: 12),
             // ─── 1. Budget-Übersichtskarte ganz oben ───
-            Container(
+            GestureDetector(
+              onTap: ()=> _showEditBudgetDialog(context),
+              child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -344,6 +383,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                   ),
                 ],
               ),
+            ),
             ),
 
             const SizedBox(height: 24),
