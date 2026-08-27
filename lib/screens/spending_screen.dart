@@ -78,37 +78,66 @@ class _SpendingScreenState extends State<SpendingScreen> {
     final controller = TextEditingController(
       text: SpendingData.getMonthlyBudget(selectedMonth).toStringAsFixed(2),
     );
-     showDialog(
+     showModalBottomSheet(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Change monthly budget"),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          autofocus: true,
-          decoration: const InputDecoration(prefixText: "€ "),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Cancel"),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+       ),
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            top: 20,
+            left: 20,
+            right: 20,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
           ),
-          TextButton(
-            onPressed: () {
-              final newBudget = double.tryParse(
-                controller.text.replaceAll(",", "."),
-              );
-              if (newBudget != null) {
-                setState(() {
-                  SpendingData.updateMonthlyBudget(selectedMonth, newBudget);
-                });
-              }
-              Navigator.pop(context);
-            },
-            child: const Text("Save"),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                "Change monthly budget",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: controller,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: "Monthly budget in €",
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.deepPurple,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                onPressed: () {
+                  final newBudget = double.tryParse(
+                    controller.text.replaceAll(",", "."),
+                  );
+                  if (newBudget != null) {
+                    setState(() {
+                      SpendingData.updateMonthlyBudget(selectedMonth, newBudget);
+                    });
+                  }
+                  Navigator.pop(context);
+                },
+                child: const Text("Save changes", style: TextStyle(fontSize: 16)),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
