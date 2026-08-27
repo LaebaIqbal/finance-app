@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/spending.dart';
 import '../models/spending_data.dart';
 import 'dart:math';
+import 'package:image_picker/image_picker.dart';
 
 class SpendingScreen extends StatefulWidget {
   const SpendingScreen({super.key});
@@ -139,7 +140,89 @@ class _SpendingScreenState extends State<SpendingScreen> {
         );
       },
     );
+   }
+    //holt ein Bild per Kamera oder Galerie und gibt pfad aus
+    Future<void> _pickReceiptImage(ImageSource source) async {
+    final picker = ImagePicker();
+    final XFile? pickedFile = await picker.pickImage(source: source);
+
+    if (pickedFile == null) {
+      // Nutzer hat abgebrochen 
+      return;
+    }
+
+    debugPrint("Receipt image path: ${pickedFile.path}");
   }
+   // Kleines Auswahl-Sheet: Kamera oder Galerie.
+  void _showReceiptSourceChooser() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera),
+                title: const Text("Take photo"),
+                onTap: () {
+                  Navigator.pop(context);
+                  _pickReceiptImage(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library),
+                title: const Text("Choose from gallery"),
+                onTap: () {
+                  Navigator.pop(context);
+                  _pickReceiptImage(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // Hauptmenü: manuell eintragen vs. Bon scannen.
+  void _showAddOptionsMenu() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.edit),
+                title: const Text("Add manually"),
+                onTap: () {
+                  Navigator.pop(context);
+                  openAddSpendingSheet();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.receipt_long),
+                title: const Text("Scan receipt"),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showReceiptSourceChooser();
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+  
 
   void openAddSpendingSheet({Spending? spendingToEdit}) {  
         final isEditing = spendingToEdit != null;      
@@ -535,7 +618,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                       return Dismissible(                                                            
                         key: UniqueKey(),                                                            
                         direction: DismissDirection.endToStart, // Nach links wischen                
-                        // 🗑️ Roter Mülleimer-Hintergrund beim Wischen:                              
+                        //  Roter Mülleimer-Hintergrund beim Wischen:                              
                         background: Container(                                                       
                           margin: const EdgeInsets.only(bottom: 12),                                 
                           padding: const EdgeInsets.symmetric(horizontal: 20),                       
@@ -629,7 +712,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
       ),
     floatingActionButton: FloatingActionButton(                    
                 backgroundColor: Colors.deepPurple,                          
-                onPressed: openAddSpendingSheet,
+                onPressed: _showAddOptionsMenu,
                 child: const Icon(Icons.add, color: Colors.white),           
               ), 
     );
