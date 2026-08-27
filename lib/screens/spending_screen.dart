@@ -6,21 +6,50 @@ import 'dart:math';
 class SpendingScreen extends StatefulWidget {
   const SpendingScreen({super.key});
 
+
   @override
   State<SpendingScreen> createState() => _SpendingScreenState();
 }
 
 class _SpendingScreenState extends State<SpendingScreen> {
 
+  DateTime selectedMonth = DateTime.now(); // Standard: heute
 
-  List<Spending> get spendings => SpendingData.spendings;
-    double get monthlyBudget => SpendingData.monthlyBudget;
-    double get totalSpent => SpendingData.totalSpent;
-    double get remainingBudget => SpendingData.remainingBudget;
-
-
-  // Fortschritt in Prozent (0.0 bis 1.0)
-  double get progress => (totalSpent / monthlyBudget).clamp(0.0, 1.0);
+  String formatMonthYear(DateTime date){
+    const months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni','Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    return "${months[date.month - 1]} ${date.year}"; //Hilfsfunktion für Monatsname
+  }
+  //Methoden für Pfeile rechts und linlks
+  void previousMonth(){
+    setState((){
+      selectedMonth = DateTime (selectedMonth.year, selectedMonth.month -1);
+    });
+  }
+  void nextMonth(){
+    setState((){
+      selectedMonth = DateTime (selectedMonth.year, selectedMonth.month +1);
+    });
+  }
+//Filtert alle Ausgaben nach dem ausgewählten Monat & Jahr                                                                                      
+    List<Spending> get spendingsForSelectedMonth => SpendingData.spendings.where((s) {                                                                     
+          return s.date.year == selectedMonth.year && s.date.month == selectedMonth.month;                                                                 
+        }).toList();                                                                                                                                       
+                                                                                                                                                             
+    double get totalSpent =>                                                                                                                               
+        spendingsForSelectedMonth.fold(0.0, (sum, item) => sum + item.amount);                                                                             
+                                                                                                                                                             
+    double get monthlyBudget => SpendingData.monthlyBudget;                                                                                                
+    double get remainingBudget => monthlyBudget - totalSpent;                                                                                              
+    double get progress => (totalSpent / monthlyBudget).clamp(0.0, 1.0);                                                                                   
+                                                                                                                                                             
+      // Kategorien-Summen für das Tortendiagramm (nur für den gewählten Monat)                                                                              
+    Map<SpendingCategory, double> get categoryTotals {                                                                                                     
+      final Map<SpendingCategory, double> map = {};                                                                                                        
+      for (var spending in spendingsForSelectedMonth) {                                                                                                    
+        map[spending.category] = (map[spending.category] ?? 0.0) + spending.amount;                                                                        
+      }                                                                                                                                                    
+      return map;                                                                                                                                          
+    }       
 
   // Hilfsfunktion zur Datumsformatierung
   String formatDate(DateTime date) {
@@ -172,6 +201,28 @@ class _SpendingScreenState extends State<SpendingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // ─── Monats-Umschalter ───                                                                                                              
+                Row(                                                                                                                                         
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,                                                                                         
+                  children: [                                                                                                                                
+                    IconButton(                                                                                                                              
+                      icon: const Icon(Icons.arrow_back_ios_new, size: 18),                                                                                  
+                      onPressed: previousMonth, // 1 Monat zurück                                                                                         
+                    ),                                                                                                                                       
+                    Text(                                                                                                                                    
+                      formatMonthYear(selectedMonth),                                                                                                        
+                      style: const TextStyle(                                                                                                                
+                        fontSize: 18,                                                                                                                        
+                        fontWeight: FontWeight.bold,                                                                                                         
+                      ),                                                                                                                                     
+                    ),                                                                                                                                       
+                    IconButton(                                                                                                                              
+                      icon: const Icon(Icons.arrow_forward_ios, size: 18),                                                                                   
+                      onPressed: nextMonth, // 1 Monat vor                                                                                                
+                    ),                                                                                                                                       
+                  ],                                                                                                                                         
+                ),                                                                                                                                           
+                const SizedBox(height: 12),
             // ─── 1. Budget-Übersichtskarte ganz oben ───
             Container(
               width: double.infinity,
@@ -272,7 +323,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                         height: 110,                                                                       
                         child: CustomPaint(                                                                
                           painter: PieChartPainter(                                                        
-                            categoryTotals: SpendingData.categoryTotals,                                   
+                            categoryTotals: categoryTotals,                                   
                             totalSpent: totalSpent,                                                        
                           ),                                                                               
                           child: Center(                                                                   
@@ -362,9 +413,9 @@ class _SpendingScreenState extends State<SpendingScreen> {
             // ─── 3. Liste der Ausgaben ───
             Expanded(
               child: ListView.builder(
-                itemCount: spendings.length,
+                itemCount: spendingsForSelectedMonth.length,
                 itemBuilder: (context, index) {
-                  final spending = spendings[index];
+                  final spending = spendingsForSelectedMonth[index];
 
                   return Container(
                     margin: const EdgeInsets.only(bottom: 12),
