@@ -32,8 +32,14 @@ class _SpendingScreenState extends State<SpendingScreen> {
   }
 //Filtert alle Ausgaben nach dem ausgewählten Monat & Jahr                                                                                      
     List<Spending> get spendingsForSelectedMonth => SpendingData.spendings.where((s) {                                                                     
-          return s.date.year == selectedMonth.year && s.date.month == selectedMonth.month;                                                                 
-        }).toList();                                                                                                                                       
+          return s.isRecurring || s.date.year == selectedMonth.year && s.date.month == selectedMonth.month;                                                                 
+        }).toList();         
+
+    double get totalRecurring =>                                                                     
+        spendingsForSelectedMonth.where((s) => s.isRecurring).fold(0.0, (sum, item) => sum + item.amount);                                                                                           
+                                                                                                     
+    double get fixedBudgetPercentage =>                                                              
+        monthlyBudget > 0 ? (totalRecurring / monthlyBudget) * 100 : 0;                                                                                                                               
                                                                                                                                                              
     double get totalSpent =>                                                                                                                               
         spendingsForSelectedMonth.fold(0.0, (sum, item) => sum + item.amount);                                                                             
@@ -421,8 +427,9 @@ class _SpendingScreenState extends State<SpendingScreen> {
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: spending.isRecurring ? const Color(0xFFF1F5F9) : Colors.white,
                       borderRadius: BorderRadius.circular(16),
+                      border: spending.isRecurring ? Border.all(color: Colors.grey.shade300, width: 1): null, 
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withOpacity(0.04),
@@ -434,8 +441,9 @@ class _SpendingScreenState extends State<SpendingScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        Expanded(
                         // Titel & Datum
-                        Column(
+                        child:Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
@@ -447,7 +455,8 @@ class _SpendingScreenState extends State<SpendingScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              "${formatDate(spending.date)} • ${spending.category.displayName}",
+                              "${formatDate(spending.date)} • ${spending.category.displayName}${spending.isRecurring ? ' • monthly' : ''}",
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 13,
                                 color: Colors.grey[600],
@@ -455,7 +464,8 @@ class _SpendingScreenState extends State<SpendingScreen> {
                             ),
                           ],
                         ),
-
+                        ),                 
+                        const SizedBox(width: 8),
                         // Roter abgezogener Betrag
                         Text(
                           "- € ${spending.amount.toStringAsFixed(2)}",
