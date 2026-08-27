@@ -32,8 +32,19 @@ class _SpendingScreenState extends State<SpendingScreen> {
   }
 //Filtert alle Ausgaben nach dem ausgewählten Monat & Jahr                                                                                      
     List<Spending> get spendingsForSelectedMonth => SpendingData.spendings.where((s) {                                                                     
-          return s.isRecurring || s.date.year == selectedMonth.year && s.date.month == selectedMonth.month;                                                                 
-        }).toList();         
+          final spendingMonthKey = s.date.year * 12 + s.date.month;                                  
+          final currentMonthKey = selectedMonth.year * 12 + selectedMonth.month;                     
+  
+          if (s.isRecurring) {
+            if (currentMonthKey < spendingMonthKey) return false; 
+            if (s.endDate != null) {                                                                 
+              final endMonthKey = s.endDate!.year * 12 + s.endDate!.month;                           
+              if (currentMonthKey > endMonthKey) return false;                                       
+            }                                                                                        
+            return true;
+          } else {
+            return currentMonthKey == spendingMonthKey;
+          } }).toList();         
 
     double get totalRecurring =>                                                                     
         spendingsForSelectedMonth.where((s) => s.isRecurring).fold(0.0, (sum, item) => sum + item.amount);                                                                                           
@@ -64,14 +75,16 @@ class _SpendingScreenState extends State<SpendingScreen> {
     return "$day.$month.${date.year}";
   }
 
-  void openAddSpendingSheet() {        
+  void openAddSpendingSheet({Spending? spendingToEdit}) {  
+        final isEditing = spendingToEdit != null;      
         bool isRecurring = false;                  
-        final nameController = TextEditingController();                      
-        final amountController = TextEditingController();  
+        final nameController = TextEditingController(text: isEditing ? spendingToEdit.name : '');                      
+        final amountController = TextEditingController(text: isEditing ? spendingToEdit.amount.toString() : '');  
 
         // Standardmäßig ausgewählte Kategorie:                                                            
-        SpendingCategory selectedCategory = SpendingCategory.food;         
-                                                                             
+        SpendingCategory selectedCategory = isEditing ? spendingToEdit.category : SpendingCategory.food;         
+        bool sRecurring = isEditing ? spendingToEdit.isRecurring : false;
+
         showModalBottomSheet(                                                
           context: context,                                                  
           isScrollControlled: true,                                          
@@ -92,8 +105,8 @@ class _SpendingScreenState extends State<SpendingScreen> {
                 mainAxisSize: MainAxisSize.min,                              
                 crossAxisAlignment: CrossAxisAlignment.stretch,              
                 children: [                                                  
-                  const Text(                                                
-                    "Add new spending",                                
+                  Text(                                                
+                    isEditing ? "Edit spending" : "Add new spending",                                
                     textAlign: TextAlign.center,                             
                     style: TextStyle(                                        
                       fontSize: 18,                                          
@@ -164,12 +177,36 @@ class _SpendingScreenState extends State<SpendingScreen> {
                     ),                                                       
                     onPressed: () {                                          
                       final name = nameController.text.trim();               
-                      final amount = double.tryParse(amountController.text.  
-  replaceAll(',', '.')) ?? 0.0;                                              
+                      final amount = double.tryParse(amountController.text.replaceAll(',', '.')) ?? 0.0;                                              
                                                                              
                       if (name.isNotEmpty && amount > 0) {                   
-                        setState(() {                                        
-                          SpendingData.spendings.add(                        
+                        setState(() {  
+                           if (isEditing) { 
+                            final startMonthKey = spendingToEdit.date.year * 12 + spendingToEdit.date.month;               
+                            final currentMonthKey = selectedMonth.year * 12 + selectedMonth.month;
+
+                            if (spendingToEdit.isRecurring && currentMonthKey > startMonthKey) {
+                              
+                              spendingToEdit.endDate = DateTime(selectedMonth.year, selectedMonth.month - 1);
+                              SpendingData.spendings.insert(
+                                0,
+                                Spending(
+                                  name: name,
+                                  amount: amount,
+                                  date: DateTime(selectedMonth.year, selectedMonth.month, 1),
+                                  category: selectedCategory,
+                                  isRecurring: isRecurring,
+                                ),
+                              );
+                            } else {                                                                                                                                             
+                                //Bearbeiten                 
+                                spendingToEdit.name = name;                                          
+                                spendingToEdit.amount = amount;                                      
+                                spendingToEdit.category = selectedCategory;                          
+                                spendingToEdit.isRecurring = isRecurring; 
+                            }                           
+                              } else {                                                                       
+                          SpendingData.spendings.insert(0,                      
                             Spending(                                        
                               name: name,                                    
                               amount: amount,                                
@@ -177,12 +214,15 @@ class _SpendingScreenState extends State<SpendingScreen> {
                               category: selectedCategory, 
                               isRecurring: isRecurring,                      
                             ),                                               
-                          );                                                 
-                        });                                                  
+                          ); 
+                          }  
+                                                                       
+                        });  
+                                                                      
                         Navigator.pop(context);                              
                       }                                                      
                     },                                                       
-                    child: const Text("Add", style:                   
+                    child:Text(isEditing ? "Save changes" : "Add", style:                   
   TextStyle(fontSize: 16)),                                                  
                   ),                                                         
                 ], 
@@ -361,7 +401,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                       Expanded(                                                                            
                         child: Column(                                                                     
                           crossAxisAlignment: CrossAxisAlignment.start,                                    
-                          children: SpendingData.categoryTotals.entries.map((entry) {                      
+                          children: categoryTotals.entries.map((entry) {                      
                             final percent = totalSpent > 0                                                 
                                 ? (entry.value / totalSpent * 100).toStringAsFixed(0)                      
                                 : "0";                                                                     
@@ -416,69 +456,103 @@ class _SpendingScreenState extends State<SpendingScreen> {
 
             const SizedBox(height: 16),
 
-            // ─── 3. Liste der Ausgaben ───
+            // Liste der Ausgaben
             Expanded(
               child: ListView.builder(
                 itemCount: spendingsForSelectedMonth.length,
-                itemBuilder: (context, index) {
-                  final spending = spendingsForSelectedMonth[index];
-
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: spending.isRecurring ? const Color(0xFFF1F5F9) : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: spending.isRecurring ? Border.all(color: Colors.grey.shade300, width: 1): null, 
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                        // Titel & Datum
-                        child:Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              spending.name,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
+                itemBuilder: (context, index) {                                                  
+                      final spending = spendingsForSelectedMonth[index];                             
+                                                                                                     
+                      return Dismissible(                                                            
+                        key: UniqueKey(),                                                            
+                        direction: DismissDirection.endToStart, // Nach links wischen                
+                        // 🗑️ Roter Mülleimer-Hintergrund beim Wischen:                              
+                        background: Container(                                                       
+                          margin: const EdgeInsets.only(bottom: 12),                                 
+                          padding: const EdgeInsets.symmetric(horizontal: 20),                       
+                          decoration: BoxDecoration(                                                 
+                            color: Colors.red.shade400,                                              
+                            borderRadius: BorderRadius.circular(16),                                 
+                          ),                                                                         
+                          alignment: Alignment.centerRight,                                          
+                          child: const Icon(Icons.delete_outline, color: Colors.white, size: 28),    
+                        ),                                                                           
+                        //Löscht den Eintrag beim Wischen:                                       
+                        onDismissed: (direction) {                                                   
+                          setState(() {                                                              
+                            final startMonthKey = spending.date.year * 12 + spending.date.month;                         
+                            final currentMonthKey = selectedMonth.year * 12 + selectedMonth.month;                       
+                                                                                                                                                           
+                            if (spending.isRecurring && currentMonthKey > startMonthKey) {
+                              // 1. Das Abo endet im Vormonat (bleibt in allen vergangenen Monaten erhalten!):           
+                              spending.endDate = DateTime(selectedMonth.year, selectedMonth.month - 1);
+                            } else {
+                              // 2. Normale Einzelausgabe oder Löschen im Startmonat:
+                              SpendingData.spendings.remove(spending);
+        }                                 
+                          });                                                                        
+                        },                                                                           
+                        // Antippen zum Bearbeiten:                                               
+                        child: GestureDetector(                                                      
+                          onTap: () => openAddSpendingSheet(spendingToEdit: spending),               
+                          child: Container(                                                          
+                            margin: const EdgeInsets.only(bottom: 12),                               
+                            padding: const EdgeInsets.all(16),                                       
+                            decoration: BoxDecoration(                                               
+                              color: spending.isRecurring ? const Color(0xFFF1F5F9) : Colors.white,  
+                              borderRadius: BorderRadius.circular(16),                               
+                              border: spending.isRecurring ? Border.all(color: Colors.grey.shade300, 
+  width: 1) : null,                                                                                  
+                              boxShadow: [                                                           
+                                BoxShadow(                                                           
+                                  color: Colors.black.withOpacity(0.04),                             
+                                  blurRadius: 8,                                                     
+                                  offset: const Offset(0, 2),                                        
+                                ),                                                                   
+                              ],                                                                     
+                            ),                                                                       
+                            child: Row(                                                              
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,                     
+                              children: [                                                            
+                                Expanded(                                                            
+                                  child: Column(                                                     
+                                    crossAxisAlignment: CrossAxisAlignment.start,                    
+                                    children: [                                                      
+                                      Text(                                                          
+                                        spending.name,                                               
+                                        style: const TextStyle(                                      
+                                          fontSize: 16,                                              
+                                          fontWeight: FontWeight.bold,                               
+                                        ),                                                           
+                                      ),                                                             
+                                      const SizedBox(height: 4),                                     
+                                      Text(                                                          
+                                        "${formatDate(spending.date)} • ${spending.category.         
+  displayName}${spending.isRecurring ? ' • monthly' : ''}",                                          
+                                        overflow: TextOverflow.ellipsis,                             
+                                        style: TextStyle(                                            
+                                          fontSize: 13,                                              
+                                          color: Colors.grey[600],                                   
+                                        ),                                                           
+                                      ),                                                             
+                                    ],                                                               
+                                  ),                                                                 
+                                ),                                                                   
+                                const SizedBox(width: 8),                                            
+                                Text(
+                                  "- € ${spending.amount.toStringAsFixed(2)}",
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.red,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              "${formatDate(spending.date)} • ${spending.category.displayName}${spending.isRecurring ? ' • monthly' : ''}",
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.grey[600],
-                              ),
-                            ),
-                          ],
-                        ),
-                        ),                 
-                        const SizedBox(width: 8),
-                        // Roter abgezogener Betrag
-                        Text(
-                          "- € ${spending.amount.toStringAsFixed(2)}",
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.red,
                           ),
                         ),
-                      ],
-                    ),
-                  );
-                },
+                      );
+                    },
               ),
             ),
           ],

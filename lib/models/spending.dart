@@ -6,6 +6,7 @@ class Spending {
     DateTime date;
     SpendingCategory category;
     bool isRecurring;
+     DateTime? endDate;
 
 
     Spending({
@@ -14,6 +15,7 @@ class Spending {
         required this.date,
         this.category = SpendingCategory.other,
         this.isRecurring = false,
+        this.endDate, 
     });
 }
 
