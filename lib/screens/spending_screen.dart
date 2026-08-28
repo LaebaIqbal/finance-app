@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'dart:async';
 
 class SpendingScreen extends StatefulWidget {
   const SpendingScreen({super.key});
@@ -153,12 +154,22 @@ class _SpendingScreenState extends State<SpendingScreen> {
       // Nutzer hat abgebrochen 
       return;
     }
+    
+    
 
     debugPrint("Receipt image path: ${pickedFile.path}");
-    await _analyzeReceiptWithClaude(pickedFile.path);
+    final receiptData = await _analyzeReceiptWithClaude(pickedFile.path);
+    if (receiptData == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Could not read receipt. Please try again.")),
+      );
+      return;
+    }
+    openAddSpendingSheet(prefillData: receiptData);
   }
    // Schickt das Bon-Foto an die Claude API und loggt die rohe Antwort.
-  Future<void> _analyzeReceiptWithClaude(String imagePath) async {
+  Future<Map<String, dynamic>?> _analyzeReceiptWithClaude(String imagePath) async {
+    try {
     final bytes = await File(imagePath).readAsBytes();
     final base64Image = base64Encode(bytes);
 
@@ -207,10 +218,30 @@ class _SpendingScreenState extends State<SpendingScreen> {
       ],
     });
 
-    final response = await http.post(uri, headers: headers, body: body);
-     debugPrint("API key length: ${claudeApiKey.length}");
+    final response = await http
+        .post(uri, headers: headers, body: body)
+        .timeout(const Duration(seconds: 30));
 
-    debugPrint("=== CLAUDE RESPONSE (status ${response.statusCode}) ===\n${response.body}");
+    if (response.statusCode != 200) {
+      debugPrint("Claude API error (${response.statusCode}): ${response.body}");
+      return null;
+    }
+
+    final outerJson = jsonDecode(response.body) as Map<String, dynamic>;
+    final innerText = outerJson['content'][0]['text'] as String;
+    final receiptData = jsonDecode(innerText) as Map<String, dynamic>;
+
+    return receiptData;
+    } on SocketException {
+      debugPrint("Kein Internet oder Server nicht erreichbar");
+      return null;
+    } on TimeoutException {
+      debugPrint("Anfrage hat zu lange gedauert");
+      return null;
+    } catch (e) {
+      debugPrint("Unerwarteter Fehler beim Parsen: $e");
+      return null;
+    }
   }
    // Kleines Auswahl-Sheet: Kamera oder Galerie.
   void _showReceiptSourceChooser() {
@@ -283,14 +314,15 @@ class _SpendingScreenState extends State<SpendingScreen> {
   }
   
 
-  void openAddSpendingSheet({Spending? spendingToEdit}) {  
+  void openAddSpendingSheet({Spending? spendingToEdit, Map<String, dynamic>? prefillData}) {  
         final isEditing = spendingToEdit != null;      
         bool isRecurring = false;                  
-        final nameController = TextEditingController(text: isEditing ? spendingToEdit.name : '');                      
-        final amountController = TextEditingController(text: isEditing ? spendingToEdit.amount.toString() : '');  
+        final nameController = TextEditingController(text: isEditing ? spendingToEdit.name : (prefillData?['haendler']?.toString() ?? ''),);                      
+        final amountController = TextEditingController(text: isEditing ? spendingToEdit.amount.toString() : (prefillData?['betrag']?.toString() ?? ''),);
 
         // Standardmäßig ausgewählte Kategorie:                                                            
-        SpendingCategory selectedCategory = isEditing ? spendingToEdit.category : SpendingCategory.food;         
+        SpendingCategory selectedCategory = isEditing ? spendingToEdit.category  : SpendingCategory.values.firstWhere(
+            (cat) => cat.name == prefillData?['kategorie'],orElse: () => SpendingCategory.other,);         
         bool sRecurring = isEditing ? spendingToEdit.isRecurring : false;
 
         showModalBottomSheet(                                                
