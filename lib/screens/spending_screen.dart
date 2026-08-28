@@ -3,16 +3,19 @@ import '../models/spending.dart';
 import '../models/spending_data.dart';
 import 'dart:math';
 import 'package:image_picker/image_picker.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:http/http.dart' as http;
 
 class SpendingScreen extends StatefulWidget {
   const SpendingScreen({super.key});
-
 
   @override
   State<SpendingScreen> createState() => _SpendingScreenState();
 }
 
 class _SpendingScreenState extends State<SpendingScreen> {
+  static const claudeApiKey = String.fromEnvironment('CLAUDE_API_KEY');
 
   DateTime selectedMonth = DateTime.now(); // Standard: heute
 
@@ -152,6 +155,62 @@ class _SpendingScreenState extends State<SpendingScreen> {
     }
 
     debugPrint("Receipt image path: ${pickedFile.path}");
+    await _analyzeReceiptWithClaude(pickedFile.path);
+  }
+   // Schickt das Bon-Foto an die Claude API und loggt die rohe Antwort.
+  Future<void> _analyzeReceiptWithClaude(String imagePath) async {
+    final bytes = await File(imagePath).readAsBytes();
+    final base64Image = base64Encode(bytes);
+
+    final uri = Uri.parse("https://api.anthropic.com/v1/messages");
+
+    final headers = {
+      "Content-Type": "application/json",
+      "x-api-key": claudeApiKey,
+      "anthropic-version": "2023-06-01",
+    };
+
+    final body = jsonEncode({
+      "model": "claude-opus-5",
+      "max_tokens": 1024,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "image",
+              "source": {
+                "type": "base64",
+                "media_type": "image/jpeg",
+                "data": base64Image,
+              },
+            },
+            {
+              "type": "text",
+              "text":
+                  "Extract the total amount, merchant name, and a spending "
+                  "category from this receipt. "
+                  "The \"kategorie\" field must be EXACTLY one of these values "
+                  "(pick the best match, use \"other\" if unsure): "
+                  "food (restaurants, groceries, drinks), "
+                  "shopping (retail, clothing, electronics), "
+                  "leisure (entertainment, hobbies, travel), "
+                  "subscriptions (recurring bills, memberships), "
+                  "donations (charity), "
+                  "transport (fuel, parking, public transit, tickets), "
+                  "other (anything that doesn't fit above). "
+                  "Respond with ONLY valid JSON, no markdown, no explanation: "
+                  '{"betrag": number, "haendler": string, "kategorie": string, "datum": string}',
+            },
+          ],
+        },
+      ],
+    });
+
+    final response = await http.post(uri, headers: headers, body: body);
+     debugPrint("API key length: ${claudeApiKey.length}");
+
+    debugPrint("=== CLAUDE RESPONSE (status ${response.statusCode}) ===\n${response.body}");
   }
    // Kleines Auswahl-Sheet: Kamera oder Galerie.
   void _showReceiptSourceChooser() {

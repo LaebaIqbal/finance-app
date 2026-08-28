@@ -6,7 +6,7 @@ class Spending {
     DateTime date;
     SpendingCategory category;
     bool isRecurring;
-     DateTime? endDate;
+    DateTime? endDate;
 
 
     Spending({
@@ -25,6 +25,7 @@ enum SpendingCategory{
     leisure,
     subscriptions, 
     donations,
+    transport,
     other;
 
     String get displayName {
@@ -39,6 +40,8 @@ enum SpendingCategory{
             return 'Subscriptions & Bills';
         case SpendingCategory.donations:
             return 'Donations';
+        case SpendingCategory.transport:
+            return 'Transport';
         case SpendingCategory.other:
             return 'Other';
         }
@@ -54,7 +57,9 @@ enum SpendingCategory{
           case SpendingCategory.subscriptions:                                                             
             return const Color(0xFF3B82F6); // Blue                                                        
           case SpendingCategory.donations:                                                                 
-            return const Color(0xFFEF4444); // Red                                                         
+            return const Color(0xFFEF4444); // Red  
+          case SpendingCategory.transport:                                                                     
+            return const Color(0xFF14B8A6); // Teal                                                         
           case SpendingCategory.other:                                                                     
             return const Color(0xFF64748B); // Slate Grey                                                  
         } 
