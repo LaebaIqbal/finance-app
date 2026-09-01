@@ -325,6 +325,9 @@ class _SpendingScreenState extends State<SpendingScreen> {
             (cat) => cat.name == prefillData?['kategorie'],orElse: () => SpendingCategory.other,);         
         bool sRecurring = isEditing ? spendingToEdit.isRecurring : false;
 
+      DateTime selectedDate =  isEditing ? spendingToEdit.date : (prefillData?['datum'] != null
+        ? DateTime.tryParse(prefillData!['datum'].toString()) ?? DateTime.now() : DateTime.now());
+
         showModalBottomSheet(                                                
           context: context,                                                  
           isScrollControlled: true,                                          
@@ -353,7 +356,8 @@ class _SpendingScreenState extends State<SpendingScreen> {
                       fontWeight: FontWeight.bold,                           
                     ),                                                       
                   ),                                                         
-                  const SizedBox(height: 16),                                
+                  const SizedBox(height: 16),   
+
                   TextField(                                                 
                     controller: nameController,                              
                     decoration: const InputDecoration(                       
@@ -361,7 +365,8 @@ class _SpendingScreenState extends State<SpendingScreen> {
                       border: OutlineInputBorder(),                          
                     ),                                                       
                   ),                                                         
-                  const SizedBox(height: 12),                                
+                  const SizedBox(height: 12),  
+
                   TextField(                                                 
                     controller: amountController,                            
                     keyboardType: const TextInputType.                       
@@ -372,6 +377,31 @@ class _SpendingScreenState extends State<SpendingScreen> {
                     ),                                                       
                   ),                                                         
                   const SizedBox(height: 16), 
+
+                  InkWell(
+                    onTap: ()async{
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: selectedDate,
+                        firstDate: DateTime(2000),
+                        lastDate:DateTime(2100),
+                      );
+                      if (picked!= null){
+                        setModalState((){
+                          selectedDate= picked;
+                        });
+                      }
+                    },
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: "Date",
+                        border: OutlineInputBorder()),
+                        child: Text(formatDate(selectedDate)),
+                    ),
+                    
+                  ),
+
+                  const SizedBox(height: 16),
 
                   DropdownButtonFormField<SpendingCategory>(                                           
                         value: selectedCategory,                                                           
@@ -433,7 +463,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                                 Spending(
                                   name: name,
                                   amount: amount,
-                                  date: DateTime(selectedMonth.year, selectedMonth.month, 1),
+                                  date: selectedDate,
                                   category: selectedCategory,
                                   isRecurring: isRecurring,
                                 ),
@@ -442,7 +472,8 @@ class _SpendingScreenState extends State<SpendingScreen> {
                                 //Bearbeiten                 
                                 spendingToEdit.name = name;                                          
                                 spendingToEdit.amount = amount;                                      
-                                spendingToEdit.category = selectedCategory;                          
+                                spendingToEdit.category = selectedCategory;    
+                                spendingToEdit.date = selectedDate;                      
                                 spendingToEdit.isRecurring = isRecurring; 
                             }                           
                               } else {                                                                       
@@ -450,7 +481,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                             Spending(                                        
                               name: name,                                    
                               amount: amount,                                
-                              date: DateTime.now(), 
+                              date: selectedDate, 
                               category: selectedCategory, 
                               isRecurring: isRecurring,                      
                             ),                                               

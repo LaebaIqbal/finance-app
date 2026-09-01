@@ -3,7 +3,7 @@ import 'spending.dart';
                                               
                                                                              
     class SpendingData {                                                     
-        static double defaultMonthlyBudget = 500.0;    
+        static double defaultMonthlyBudget = 170.0;    
         static Map<int, double> monthlyBudgetOverrides = {};
         static double getMonthlyBudget(DateTime month) {
         final key = month.year * 12 + month.month;
