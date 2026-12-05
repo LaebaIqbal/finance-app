@@ -36,20 +36,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
     });
   }
 //Filtert alle Ausgaben nach dem ausgewählten Monat & Jahr                                                                                      
-    List<Spending> get spendingsForSelectedMonth => SpendingData.spendings.where((s) {                                                                     
-          final spendingMonthKey = s.date.year * 12 + s.date.month;                                  
-          final currentMonthKey = selectedMonth.year * 12 + selectedMonth.month;                     
-  
-          if (s.isRecurring) {
-            if (currentMonthKey < spendingMonthKey) return false; 
-            if (s.endDate != null) {                                                                 
-              final endMonthKey = s.endDate!.year * 12 + s.endDate!.month;                           
-              if (currentMonthKey > endMonthKey) return false;                                       
-            }                                                                                        
-            return true;
-          } else {
-            return currentMonthKey == spendingMonthKey;
-          } }).toList();         
+    List<Spending> get spendingsForSelectedMonth => SpendingData.spendingsForMonth(selectedMonth);         
 
     double get totalRecurring =>                                                                     
         spendingsForSelectedMonth.where((s) => s.isRecurring).fold(0.0, (sum, item) => sum + item.amount);                                                                                           
@@ -139,6 +126,17 @@ class _SpendingScreenState extends State<SpendingScreen> {
                 },
                 child: const Text("Save changes", style: TextStyle(fontSize: 16)),
               ),
+              // Nur sichtbar, wenn dieser Monat manuell geändert wurde.
+              if (SpendingData.hasBudgetOverride(selectedMonth))
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      SpendingData.resetMonthlyBudget(selectedMonth);
+                    });
+                    Navigator.pop(context);
+                  },
+                  child: const Text("Use automatic budget (income − savings)"),
+                ),
             ],
           ),
         );
@@ -489,6 +487,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                           }  
                                                                        
                         });  
+                        SpendingData.save();
                                                                       
                         Navigator.pop(context);                              
                       }                                                      
@@ -764,7 +763,8 @@ class _SpendingScreenState extends State<SpendingScreen> {
                               // 2. Normale Einzelausgabe oder Löschen im Startmonat:
                               SpendingData.spendings.remove(spending);
         }                                 
-                          });                                                                        
+                          });
+                          SpendingData.save();                                                                        
                         },                                                                           
                         // Antippen zum Bearbeiten:                                               
                         child: GestureDetector(                                                      

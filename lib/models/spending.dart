@@ -15,8 +15,35 @@ class Spending {
         required this.date,
         this.category = SpendingCategory.other,
         this.isRecurring = false,
-        this.endDate, 
+        this.endDate,
     });
+
+    // Wandelt eine Ausgabe in eine Map um, damit Hive sie speichern kann.
+    Map<String, dynamic> toMap() {
+        return {
+            'name': name,
+            'amount': amount,
+            'date': date.toIso8601String(),
+            'category': category.name,
+            'isRecurring': isRecurring,
+            'endDate': endDate?.toIso8601String(),
+        };
+    }
+
+    // Baut aus einer gespeicherten Map wieder eine Ausgabe.
+    factory Spending.fromMap(Map map) {
+        return Spending(
+            name: map['name'] as String,
+            amount: (map['amount'] as num).toDouble(),
+            date: DateTime.parse(map['date'] as String),
+            category: SpendingCategory.values.firstWhere(
+                (c) => c.name == map['category'],
+                orElse: () => SpendingCategory.other,
+            ),
+            isRecurring: map['isRecurring'] as bool? ?? false,
+            endDate: map['endDate'] == null ? null : DateTime.parse(map['endDate'] as String),
+        );
+    }
 }
 
 enum SpendingCategory{
@@ -44,6 +71,24 @@ enum SpendingCategory{
             return 'Transport';
         case SpendingCategory.other:
             return 'Other';
+        }
+        }
+        IconData get icon {
+        switch (this) {
+          case SpendingCategory.food:
+            return Icons.restaurant;
+          case SpendingCategory.shopping:
+            return Icons.shopping_bag_outlined;
+          case SpendingCategory.leisure:
+            return Icons.movie_outlined;
+          case SpendingCategory.subscriptions:
+            return Icons.receipt_long_outlined;
+          case SpendingCategory.donations:
+            return Icons.volunteer_activism_outlined;
+          case SpendingCategory.transport:
+            return Icons.directions_bus_outlined;
+          case SpendingCategory.other:
+            return Icons.category_outlined;
         }
         }
         Color get color {                                                                                    
