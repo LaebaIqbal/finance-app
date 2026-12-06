@@ -8,9 +8,9 @@ class SavingsData {
 
   static late Box _box;
 
-  static Future<void> load() async {
+  static Future<void> load(String boxName) async {
     // Gleiche Box wie bei den Ausgaben – Hive gibt die schon offene Box zurück.
-    _box = await Hive.openBox('finance');
+    _box = await Hive.openBox(boxName);
 
     final savedPots = _box.get('pots', defaultValue: []) as List;
     pots = savedPots.map((m) => SavingsPot.fromMap(m as Map)).toList();

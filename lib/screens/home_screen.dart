@@ -4,6 +4,9 @@ import 'savings_screen.dart';
 import '../models/spending.dart';
 import '../models/spending_data.dart';
 import '../models/savings_data.dart';
+import '../models/profile.dart';
+import 'login_screen.dart';
+import 'pin_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -43,6 +46,59 @@ class _HomeScreenState extends State<HomeScreen> {
   void open(Widget screen) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen))
         .then((_) => setState(() {}));
+  }
+
+  void switchProfile() {
+    // Alle Seiten entfernen und die Profil-Auswahl neu öffnen.
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+      (route) => false,
+    );
+  }
+
+  void showProfileMenu() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: const Text("Switch profile"),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  switchProfile();
+                },
+              ),
+              if (ProfileManager.current == Profile.me)
+                ListTile(
+                  leading: const Icon(Icons.lock_reset),
+                  title: const Text("Change PIN"),
+                  onTap: () async {
+                    Navigator.pop(sheetContext);
+                    final changed = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const PinScreen(mode: PinMode.change)),
+                    );
+                    if (changed == true && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text("PIN changed")),
+                      );
+                    }
+                  },
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget whiteCard({required Widget child, EdgeInsets padding = const EdgeInsets.all(18)}) {
@@ -89,17 +145,43 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(todayText, style: TextStyle(fontSize: 14, color: Colors.grey[600])),
+              Row(
+                children: [
+                  Text(todayText, style: TextStyle(fontSize: 14, color: Colors.grey[600])),
+                  if (ProfileManager.current == Profile.demo) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text("DEMO",
+                          style: TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.bold, color: Colors.orange)),
+                    ),
+                  ],
+                ],
+              ),
               const SizedBox(height: 4),
               Text("$greeting 👋",
                   style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
             ],
           ),
         ),
-        CircleAvatar(
-          radius: 24,
-          backgroundColor: Colors.deepPurple.withValues(alpha: 0.12),
-          child: const Icon(Icons.person_outline, color: Colors.deepPurple),
+        // Profil-Symbol antippen -> Menü (Profil wechseln, PIN ändern)
+        GestureDetector(
+          onTap: showProfileMenu,
+          child: CircleAvatar(
+            radius: 24,
+            backgroundColor: Colors.deepPurple.withValues(alpha: 0.12),
+            child: Icon(
+              ProfileManager.current == Profile.demo
+                  ? Icons.slideshow_outlined
+                  : Icons.person_outline,
+              color: Colors.deepPurple,
+            ),
+          ),
         ),
       ],
     );

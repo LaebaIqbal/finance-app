@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'models/spending_data.dart';
-import 'models/savings_data.dart';
 import 'screens/login_screen.dart';
+import 'services/pin_service.dart';
 
 void main() async {
   // Flutter-Engine starten, bevor Plugins (Hive) benutzt werden
   WidgetsFlutterBinding.ensureInitialized();
-  // Hive initialisieren und gespeicherte Daten laden
+  // Hive initialisieren – die Daten lädt der LoginScreen je nach Profil
   await Hive.initFlutter();
-  await SpendingData.load();
-  await SavingsData.load();
+  await PinService.init();
   runApp(const MyApp());
 }
 

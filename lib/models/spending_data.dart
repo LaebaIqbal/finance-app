@@ -34,8 +34,8 @@ import 'savings_data.dart';
       static late Box _box;
 
       // Wird einmal beim App-Start aufgerufen: öffnet die Box und lädt alles.
-      static Future<void> load() async {
-        _box = await Hive.openBox('finance');
+      static Future<void> load(String boxName) async {
+        _box = await Hive.openBox(boxName);
 
         final savedSpendings = _box.get('spendings', defaultValue: []) as List;
         spendings = savedSpendings.map((m) => Spending.fromMap(m as Map)).toList();
